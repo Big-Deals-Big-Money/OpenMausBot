@@ -133,7 +133,7 @@ const { ApprovalChip } = await import("./ComposerPlusMenu");
 const { callMode, setCallMode } = await import("@/lib/call-mode");
 const { CloudBackendPicker } = await import("./CloudBackendPicker");
 const { CloudPreference } = await import("./bot-settings/AccessSection");
-const { ComputerTab, WherePage } = await import("./bot-panel/ComputerTab");
+const { ComputerTab, LocalVmResourcesCard, WherePage } = await import("./bot-panel/ComputerTab");
 const { PageBody, AppsPage, RoutinesPage, MemoryPage, SkillsPage, FolderPage, BrowserPage } = await import("./bot-panel/pages");
 const { BrowserLogins } = await import("./bot-panel/browser-logins");
 const { PAGES, sectionTarget } = await import("./bot-panel/page-registry");
@@ -210,6 +210,10 @@ const settingsPage = (bot: Bot, editingInstructions = false) =>
 const library = (bot: Bot) => capture(() => LibraryTab({ bot }));
 const keeps = (bot: Bot) => capture(() => BotKeeps({ bot, routines: fixture.derived.botRoutines as Routine[], onOpen }));
 const computer = (bot: Bot) => capture(() => ComputerTab({ bot, derived: derived(), onOpen }));
+const vmResources = (bot: Bot) => {
+  fresh();
+  return capture(() => LocalVmResourcesCard({ bot, patch }));
+};
 const find = (rendered: { nodes: Node[] }, attr: string, value: unknown = true) => {
   const found = rendered.nodes.find((node) => node.props[attr] === value);
   if (!found) throw new Error(`no node with ${attr}=${String(value)}`);
@@ -1137,6 +1141,25 @@ describe("the Computer tab", () => {
       [{ type: "toggleComputer", open: true }],
     ]);
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+  });
+
+  it("shows persistent per-bot resource controls only in per-bot mode", () => {
+    fixture.storeState = { ...fixture.storeState, config: { localVm: { mode: "shared", maxInstances: 2, cpus: 1, memoryGb: 2 } } };
+    expect(computer(makeBot()).html).not.toContain("Private desktop resources");
+
+    fixture.storeState = { ...fixture.storeState, config: { localVm: { mode: "per-bot", maxInstances: 3, cpus: 1, memoryGb: 2 } } };
+    const inherited = computer(makeBot());
+    expect(inherited.html).toContain("Private desktop resources");
+    expect(inherited.html).toContain("Uses the app default: 1 CPU · 2 GB memory.");
+    expect(switches(inherited.html)).toBe(1);
+
+    (find(vmResources(makeBot()), "data-panel-row", "vm-resources-custom").props.onChange as () => void)();
+    expect(patch).toHaveBeenLastCalledWith({ localVmResources: { cpus: 1, memoryGb: 2 } });
+
+    const customBot = makeBot({ localVmResources: { cpus: 4, memoryGb: 8 } });
+    expect(vmResources(customBot).html).toContain("This bot uses 4 CPU · 8 GB memory.");
+    (find(vmResources(customBot), "data-panel-row", "vm-resources-custom").props.onChange as () => void)();
+    expect(patch).toHaveBeenLastCalledWith({ localVmResources: null });
   });
 });
 

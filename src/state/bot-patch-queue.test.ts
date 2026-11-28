@@ -161,6 +161,7 @@ describe("bot patch queue", () => {
         return bot({
           ...patch,
           computer: patch.computer ?? undefined,
+          localVmResources: patch.localVmResources ?? undefined,
           connectorTools: patch.connectorTools ?? undefined,
           connectorScopes: patch.connectorScopes ?? undefined,
           phoneApps: patch.phoneApps ?? undefined,
@@ -454,6 +455,28 @@ describe("bot patch queue", () => {
 
     expect(sent).toEqual([{ computer: null }]);
     expect(overlays).toEqual([{ computer: undefined }]);
+  });
+
+  it("sends null to restore inherited Local VM resources and clears the optimistic override", async () => {
+    const sent: BotUpdatePatch[] = [];
+    const overlays: BotUpdatePatch[] = [];
+    const queue = createBotPatchQueue({
+      send: async (_botId, patch) => {
+        sent.push(patch);
+        return bot();
+      },
+      reconcile: async () => bot(),
+      onAuthoritative: (_bot, overlay) => overlays.push(overlay),
+      onError: vi.fn(),
+    });
+
+    queue.enqueue("bot-1", { localVmResources: null }, bot({ localVmResources: { cpus: 4, memoryGb: 8 } }));
+    expect(queue.overlayFor("bot-1")).toEqual({ localVmResources: undefined });
+    await vi.advanceTimersByTimeAsync(400);
+    await queue.flush("bot-1");
+
+    expect(sent).toEqual([{ localVmResources: null }]);
+    expect(overlays).toEqual([{ localVmResources: undefined }]);
   });
 
   it("sends null to drop a grants record but keeps bot state on the legacy boolean", async () => {
