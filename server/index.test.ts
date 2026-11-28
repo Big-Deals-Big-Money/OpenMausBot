@@ -11007,7 +11007,7 @@ describe("harness HTTP API", () => {
     const first = (await api("POST", "/api/bots")).body.bot;
     const second = (await api("POST", "/api/bots")).body.bot;
     const before = await api("GET", "/api/config");
-    expect(before.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 480, preserveInstalledApps: false });
+    expect(before.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 480, preserveInstalledApps: false, memoryGb: 2, cpus: 1 });
 
     const shared = await api("GET", `/api/bots/${first.id}/local-computer`);
     expect(shared.status).toBe(200);
@@ -11017,7 +11017,7 @@ describe("harness HTTP API", () => {
       localVm: { mode: "per-bot", maxInstances: 5 },
     });
     expect(saved.status).toBe(200);
-    expect(saved.body.localVm).toEqual({ mode: "per-bot", maxInstances: 5, idleTimeoutMinutes: 480, preserveInstalledApps: false });
+    expect(saved.body.localVm).toEqual({ mode: "per-bot", maxInstances: 5, idleTimeoutMinutes: 480, preserveInstalledApps: false, memoryGb: 2, cpus: 1 });
 
     const [firstStatus, secondStatus] = await Promise.all([
       api("GET", `/api/bots/${first.id}/local-computer`),
@@ -11061,6 +11061,40 @@ describe("harness HTTP API", () => {
     await api("PATCH", "/api/config", { localVm: { mode: "shared", maxInstances: 2 } });
   });
 
+  it("validates and durably saves per-bot Local VM resources", async () => {
+    const bot = (await api("POST", "/api/bots")).body.bot;
+    try {
+      const saved = await api("PATCH", `/api/bots/${bot.id}`, {
+        localVmResources: { cpus: 3, memoryGb: 6 },
+      });
+      expect(saved.status).toBe(200);
+      expect(saved.body.bot.localVmResources).toEqual({ cpus: 3, memoryGb: 6 });
+
+      const botsOnDisk = JSON.parse(readFileSync(join(home, ".openmausbot", "bots.json"), "utf8"));
+      expect(botsOnDisk.find((candidate: { id: string }) => candidate.id === bot.id)?.localVmResources)
+        .toEqual({ cpus: 3, memoryGb: 6 });
+
+      for (const localVmResources of [
+        { cpus: 0, memoryGb: 6 },
+        { cpus: 3, memoryGb: 1 },
+        { cpus: 3 },
+        { cpus: 3, memoryGb: 6, surprise: true },
+      ]) {
+        const invalid = await api("PATCH", `/api/bots/${bot.id}`, { localVmResources });
+        expect(invalid.status).toBe(400);
+        expect(invalid.body.error).toContain("localVmResources");
+      }
+
+      const inherited = await api("PATCH", `/api/bots/${bot.id}`, { localVmResources: null });
+      expect(inherited.status).toBe(200);
+      expect(inherited.body.bot.localVmResources).toBeUndefined();
+      const clearedOnDisk = JSON.parse(readFileSync(join(home, ".openmausbot", "bots.json"), "utf8"));
+      expect(clearedOnDisk.find((candidate: { id: string }) => candidate.id === bot.id)?.localVmResources).toBeUndefined();
+    } finally {
+      await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
+    }
+  });
+
   it("keeps the config-file VPS desktop idle timeout apart from the private desktop's and out of the app's settings", async () => {
     const get = async () => (await api("GET", "/api/config")).body;
     expect((await get()).vpsIdle).toBeUndefined();
@@ -11095,7 +11129,7 @@ describe("harness HTTP API", () => {
 
       const saved = await api("PATCH", "/api/config", { localVm: { idleTimeoutMinutes: 30 } });
       expect(saved.status).toBe(200);
-      expect(saved.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 30, preserveInstalledApps: false });
+      expect(saved.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 30, preserveInstalledApps: false, memoryGb: 2, cpus: 1 });
       expect((await api("GET", "/api/config")).body.localVm.idleTimeoutMinutes).toBe(30);
       expect((await api("GET", "/api/local-computer")).body.idle_timeout_ms).toBe(30 * 60_000);
 

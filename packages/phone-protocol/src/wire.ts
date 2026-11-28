@@ -302,8 +302,8 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   /** The bot's model: every thread without a model of its own runs on it
    * and moves with it. Navigating tasks never changes this value. */
   modelSelection: ModelSelection;
-  /** where the bot works ("Works on"). Unset = auto. */
-  computer?: Surface | "off";
+  /** where the bot works ("Works on"). Unset = auto. */ computer?: Surface | "off";
+  /** Per-bot limits for its private Local VM. Absent follows the app-wide Local VM limits. */ localVmResources?: { memoryGb: number; cpus: number };
   /** Which cloud computer backs computer: "cloud"; absent means Boat. */
   cloudBackend?: CloudBackend;
   /** Auto mode may prepare/start this bot's managed VPS container. */

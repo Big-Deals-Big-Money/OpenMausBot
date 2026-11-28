@@ -53,6 +53,7 @@ export type BotUpdatePatch = Partial<
   >
 > & {
   computer?: Bot["computer"] | null;
+  localVmResources?: Bot["localVmResources"] | null;
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
   phoneApps?: Bot["phoneApps"] | null;
@@ -70,10 +71,11 @@ export type BotUpdatePatch = Partial<
 
 export type BotStatePatch = Omit<
   BotUpdatePatch,
-  "computer" | "connectorTools" | "connectorScopes" | "phoneApps" | "defaultBot" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
+  "computer" | "localVmResources" | "connectorTools" | "connectorScopes" | "phoneApps" | "defaultBot" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
 > & {
   mainThreadId?: string;
   computer?: Bot["computer"];
+  localVmResources?: Bot["localVmResources"];
   connectorTools?: Bot["connectorTools"];
   connectorScopes?: Bot["connectorScopes"];
   phoneApps?: Bot["phoneApps"];
@@ -133,6 +135,7 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
     threadId: _threadId,
     mainThreadChoice,
     computer,
+    localVmResources,
     connectorTools,
     connectorScopes,
     phoneApps,
@@ -142,6 +145,8 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
   const normalized: BotStatePatch = { ...fields };
   if (computer === null) normalized.computer = undefined;
   else if (computer !== undefined) normalized.computer = computer;
+  if (localVmResources === null) normalized.localVmResources = undefined;
+  else if (localVmResources !== undefined) normalized.localVmResources = localVmResources;
   if (defaultBot === null) normalized.defaultBot = undefined;
   else if (defaultBot !== undefined) normalized.defaultBot = defaultBot;
   if (connectorTools === null) normalized.connectorTools = undefined;

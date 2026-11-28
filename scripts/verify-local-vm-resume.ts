@@ -33,7 +33,7 @@ try {
   await wait(`document.querySelector('select[aria-label="Conversation surface"]') !== null`);
   await wait(`Array.from(document.querySelectorAll('img')).some(img => img.src === window.cloudPreviewFixture.screenshot && img.complete)`);
   await evaluate(`(() => { const s = document.querySelector('select[aria-label="Conversation surface"]'); s.value='vm-stopped'; s.dispatchEvent(new Event('change', {bubbles:true})); })()`);
-  await wait(`document.body.textContent.includes('The Local VM is stopped')`);
+  await wait(`document.body.textContent.includes('The private desktop is stopped')`);
   assert.equal(await evaluate(`document.body.textContent.includes('Stopped after inactivity')`), true);
   assert.equal(await evaluate(`document.body.textContent.includes("isn't available for this bot")`), false);
   await command("screenshot", "aside", join(evidenceDir, "stopped.png"));
@@ -42,13 +42,13 @@ try {
     await evaluate(`document.querySelector('.fixed.left-2.top-2').style.visibility = 'hidden'`);
     await command("record", "start", join(evidenceDir, "resume.mp4"));
   }
-  await command("find", "role", "button", "click", "--name", "Start Local VM", "--exact");
+  await command("find", "role", "button", "click", "--name", "Start the private desktop", "--exact");
   await wait(`window.cloudPreviewFixture.vmStarts === 1`);
-  await wait(`Array.from(document.querySelectorAll('button')).some(b => b.textContent.includes('Starting Local VM') && b.disabled && b.getAttribute('aria-busy') === 'true')`);
+  await wait(`Array.from(document.querySelectorAll('button')).some(b => b.textContent.includes('Starting the private desktop') && b.disabled && b.getAttribute('aria-busy') === 'true')`);
   // The POST has returned but Cua is still warming up: the button must keep
   // spinning rather than become clickable or claim the desktop is ready.
   await wait(`window.cloudPreviewFixture.vmReadinessReads >= 2`);
-  assert.equal(await evaluate(`Array.from(document.querySelectorAll('button')).some(b => b.textContent.includes('Starting Local VM') && b.disabled)`), true);
+  assert.equal(await evaluate(`Array.from(document.querySelectorAll('button')).some(b => b.textContent.includes('Starting the private desktop') && b.disabled)`), true);
   await command("screenshot", "aside", join(evidenceDir, "starting.png"));
   await evaluate(`Array.from(document.querySelectorAll("button")).find(b => b.textContent === "Finish VM startup").click()`);
   await wait(`Array.from(document.querySelectorAll('img')).some(img => img.src === window.cloudPreviewFixture.vmScreenshot && img.complete && img.naturalWidth > 1)`);
@@ -62,7 +62,7 @@ try {
   await evaluate(`window.cloudPreviewFixture.resetVm(); const s = document.querySelector('select[aria-label="Panel"]'); s.value='settings'; s.dispatchEvent(new Event('change', {bubbles:true}));`);
   await wait(`document.body.textContent.includes('Stopped after inactivity')`);
   assert.equal(await evaluate(`document.body.textContent.includes('Delete and recreate')`), false);
-  await command("find", "role", "button", "click", "--name", "Start Local VM", "--exact");
+  await command("find", "role", "button", "click", "--name", "Start the private desktop", "--exact");
   await wait(`document.body.textContent.includes('Waiting for the desktop')`);
   await command("find", "role", "button", "click", "--name", "Finish VM startup", "--exact");
   await wait(`Array.from(document.querySelectorAll('[aria-live]')).some(el => el.textContent.trim() === 'Ready')`);

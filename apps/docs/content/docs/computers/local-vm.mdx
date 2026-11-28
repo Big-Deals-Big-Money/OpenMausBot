@@ -44,7 +44,7 @@ Local VMs always run on the same physical host as the OpenMausBot desktop proces
 
 ## Memory and CPU
 
-Each desktop gets 4 GiB of memory, with no swap beyond it, and 2 CPUs. To change that, set `memoryGb` and `cpus` in `config.json`. Both are whole numbers: `memoryGb` from 2 to 128, and `cpus` from 1 to 64 but no more than your container runtime has (on Docker Desktop, its VM's CPU setting). A value outside those rules makes MausBot ignore the whole file, so check the server log after editing.
+Each desktop gets 2 GiB of memory, with no swap beyond it, and 1 CPU. App-wide defaults can still be changed with `memoryGb` and `cpus` in `config.json`. In per-bot mode, a bot's Computer tab can override both limits; those values are saved with the bot and take precedence over `config.json`. Both are whole numbers: `memoryGb` from 2 to 128, and `cpus` from 1 to 64 but no more than your container runtime has (on Docker Desktop, its VM's CPU setting). A value outside those rules makes MausBot ignore the whole file, so check the server log after editing.
 
 ```json
 {

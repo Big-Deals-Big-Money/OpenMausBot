@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Monitor } from "lucide-react";
+import { Cpu, KeyRound, MemoryStick, Monitor, SlidersHorizontal } from "lucide-react";
 
 import { writeComputerPanelView, type ComputerPanelView } from "@/lib/computer-panel-view";
 import { t } from "@/lib/i18n";
@@ -15,7 +15,7 @@ import { screenFramePreview } from "../ScreenFrame";
 import { CloudPreference } from "../bot-settings/AccessSection";
 import type { BotPatch, useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import type { SimplePageId } from "./page-registry";
-import { Card, NavRow, RadioRow } from "./rows";
+import { Card, ItemRow, NavRow, RadioRow, SwitchRow } from "./rows";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
@@ -29,6 +29,130 @@ interface PlaceOption {
 }
 
 const OFF_LABEL = () => t("place.off");
+const DEFAULT_LOCAL_VM_CPUS = 1;
+const DEFAULT_LOCAL_VM_MEMORY_GB = 2;
+const MIN_LOCAL_VM_CPUS = 1;
+const MAX_LOCAL_VM_CPUS = 64;
+const MIN_LOCAL_VM_MEMORY_GB = 2;
+const MAX_LOCAL_VM_MEMORY_GB = 128;
+
+function LocalVmResourceInput({
+  label,
+  value,
+  min,
+  max,
+  unit,
+  disabled,
+  onChange,
+  onCommit,
+}: {
+  label: string;
+  value: string;
+  min: number;
+  max: number;
+  unit: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+  onCommit: () => void;
+}) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      <input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        disabled={disabled}
+        aria-label={label}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onCommit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+        className="h-8 w-16 rounded-lg border border-hairline bg-inset px-2 text-right text-[13px] text-ink outline-none focus:border-accent-border disabled:cursor-not-allowed disabled:opacity-50"
+      />
+      <span className="w-8 text-[12px] text-ink-secondary">{unit}</span>
+    </span>
+  );
+}
+
+export function LocalVmResourcesCard({ bot, patch }: { bot: Bot; patch: (patch: BotPatch) => void }) {
+  const defaults = useStoreSelector((state) => ({
+    cpus: state.config?.localVm?.cpus ?? DEFAULT_LOCAL_VM_CPUS,
+    memoryGb: state.config?.localVm?.memoryGb ?? DEFAULT_LOCAL_VM_MEMORY_GB,
+  }), sameFields);
+  const resources = bot.localVmResources;
+  const [cpus, setCpus] = useState(String(resources?.cpus ?? defaults.cpus));
+  const [memoryGb, setMemoryGb] = useState(String(resources?.memoryGb ?? defaults.memoryGb));
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setCpus(String(resources?.cpus ?? defaults.cpus));
+    setMemoryGb(String(resources?.memoryGb ?? defaults.memoryGb));
+    setError("");
+  }, [bot.id, defaults.cpus, defaults.memoryGb, resources?.cpus, resources?.memoryGb]);
+
+  const commit = () => {
+    if (!resources) return;
+    const nextCpus = Number(cpus);
+    const nextMemoryGb = Number(memoryGb);
+    if (!Number.isInteger(nextCpus) || nextCpus < MIN_LOCAL_VM_CPUS || nextCpus > MAX_LOCAL_VM_CPUS ||
+        !Number.isInteger(nextMemoryGb) || nextMemoryGb < MIN_LOCAL_VM_MEMORY_GB || nextMemoryGb > MAX_LOCAL_VM_MEMORY_GB) {
+      setError(t("vm.resources.range"));
+      return;
+    }
+    setError("");
+    if (nextCpus !== resources.cpus || nextMemoryGb !== resources.memoryGb) {
+      patch({ localVmResources: { cpus: nextCpus, memoryGb: nextMemoryGb } });
+    }
+  };
+
+  const summary = t("vm.resources.summary", {
+    cpus: resources?.cpus ?? defaults.cpus,
+    memory: resources?.memoryGb ?? defaults.memoryGb,
+  });
+
+  return (
+    <Card label={t("vm.resources.title")} anchor="resources">
+      <SwitchRow
+        data-panel-row="vm-resources-custom"
+        icon={SlidersHorizontal}
+        title={t("vm.resources.custom")}
+        hint={resources ? t("vm.resources.customHint", { summary }) : t("vm.resources.defaultHint", { summary })}
+        checked={Boolean(resources)}
+        color={bot.color}
+        onChange={() => patch({ localVmResources: resources ? null : { ...defaults } })}
+      />
+      <ItemRow data-panel-row="vm-resources-cpus" icon={Cpu} title={t("vm.resources.cpu")}>
+        <LocalVmResourceInput
+          label={t("vm.resources.cpu")}
+          value={cpus}
+          min={MIN_LOCAL_VM_CPUS}
+          max={MAX_LOCAL_VM_CPUS}
+          unit={t("vm.resources.cpusUnit")}
+          disabled={!resources}
+          onChange={(value) => { setCpus(value); setError(""); }}
+          onCommit={commit}
+        />
+      </ItemRow>
+      <ItemRow data-panel-row="vm-resources-memory" icon={MemoryStick} title={t("vm.resources.memory")}>
+        <LocalVmResourceInput
+          label={t("vm.resources.memory")}
+          value={memoryGb}
+          min={MIN_LOCAL_VM_MEMORY_GB}
+          max={MAX_LOCAL_VM_MEMORY_GB}
+          unit={t("vm.resources.gb")}
+          disabled={!resources}
+          onChange={(value) => { setMemoryGb(value); setError(""); }}
+          onCommit={commit}
+        />
+      </ItemRow>
+      {error && <div role="alert" className="px-3.5 py-2 text-[12px] leading-4 text-danger">{error}</div>}
+    </Card>
+  );
+}
 
 export function useOpenComputer(bot: Pick<Bot, "id">) {
   const dispatch = useStoreDispatch();
@@ -136,6 +260,7 @@ export function ComputerTab({ bot, derived, onOpen }: { bot: Bot; derived: Deriv
   const signedIn = useSignedInCount(bot, browserEnabled && bot.computer !== "off" && ownerOrAdmin !== false);
   const { currentLabel, usingNow } = usePlaceChoices(bot);
   const screenOf = t("computer.screenOf", { name: bot.name });
+  const perBotLocalVm = useStoreSelector((state) => state.config?.localVm?.mode === "per-bot");
 
   const screen = [...bot.messages].reverse().find((message) => message.kind === "screen" && (message.hasImage || message.png));
   const screenSrc = screen ? screenFramePreview({ threadId: bot.threadId, messageId: screen.id }, screen.mime).src : null;
@@ -189,6 +314,7 @@ export function ComputerTab({ bot, derived, onOpen }: { bot: Bot; derived: Deriv
           onClick={() => onOpen("browser")}
         />
       </Card>
+      {perBotLocalVm && <LocalVmResourcesCard bot={bot} patch={derived.patch} />}
     </div>
   );
 }

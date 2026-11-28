@@ -14,6 +14,8 @@ import { recoveryCapabilityError } from "../automatic-recovery.ts";
 import { checkBrowserProfileChange, settleBrowserChange } from "../bot-browser-profile.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
+import { MAX_DESKTOP_CPUS, MAX_DESKTOP_MEMORY_GB, MIN_DESKTOP_CPUS, MIN_DESKTOP_MEMORY_GB } from "../container-limits.ts";
+import { localVmResourceOverridesSchema } from "../local-vm-settings.ts";
 import { accessFromVisibility } from "../../shared/bot-access.ts";
 import { parseVisibility } from "../bot-visibility.ts";
 import type { BrowserLive } from "../browser-live.ts";
@@ -233,6 +235,19 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           patch.computer = body.computer;
         } else {
           return json(res, 400, { error: "computer must be null (Auto), cloud, vm, local, browser, or off" });
+        }
+      }
+      if (Object.hasOwn(body, "localVmResources")) {
+        if (body.localVmResources === null) {
+          patch.localVmResources = undefined;
+        } else {
+          const resources = localVmResourceOverridesSchema.safeParse(body.localVmResources);
+          if (!resources.success) {
+            return json(res, 400, {
+              error: `localVmResources must contain memoryGb (${MIN_DESKTOP_MEMORY_GB}–${MAX_DESKTOP_MEMORY_GB}) and cpus (${MIN_DESKTOP_CPUS}–${MAX_DESKTOP_CPUS})`,
+            });
+          }
+          patch.localVmResources = resources.data;
         }
       }
       if (normalizedSelection) patch.modelSelection = normalizedSelection;

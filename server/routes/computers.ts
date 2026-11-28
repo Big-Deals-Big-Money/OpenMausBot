@@ -401,7 +401,7 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
           }
         }
         if (action === "remove") await keepSignInsBeforeRemove(target);
-        const status = await containerComputerAction(action, undefined, undefined, target, localVmResources(cfg));
+        const status = await containerComputerAction(action, undefined, undefined, target, localVmResources(cfg, bot));
         if (action === "run" || action === "start") {
           localVmSeen.add(target.key);
           localVmIdleFor(target).touch();

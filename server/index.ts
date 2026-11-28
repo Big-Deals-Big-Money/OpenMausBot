@@ -5580,7 +5580,7 @@ let localVmProvisionBusy = false;
 let localVmModeChangeBusy = false;
 const localVmUpdates = createLocalVmUpdater({
   status: (target) => containerComputerStatus(undefined, undefined, target),
-  act: (action, target) => containerComputerAction(action, undefined, undefined, target, localVmResources(cfg)),
+  act: (action, target) => containerComputerAction(action, undefined, undefined, target, localVmResources(cfg, target.key.startsWith("bot:") ? store.bots.find((bot) => perBotLocalVmTarget(bot.id).key === target.key) : undefined)),
   imageBusy: { get: () => localVmImageBusy, set: (busy) => { localVmImageBusy = busy; } },
   provisionBusy: { get: () => localVmProvisionBusy, set: (busy) => { localVmProvisionBusy = busy; } },
   lifecycleBusy: localVmLifecycleBusy,
@@ -11513,7 +11513,7 @@ async function readyLocalVmForTurn(botId: string, target: LocalVmTarget, isCurre
 
     broadcast({ kind: "computer", botId, state: "provisioning" });
     try {
-      status = await containerComputerAction(action, undefined, undefined, target, localVmResources(cfg));
+      status = await containerComputerAction(action, undefined, undefined, target, localVmResources(cfg, target.key.startsWith("bot:") ? store.bot(botId) : undefined));
     } catch {
       // `run` can throw after the container exists, so arm the idle backstop anyway.
       localVmIdleFor(target).touch();
@@ -11605,7 +11605,7 @@ function configStatus() {
       mode: localVmMode(cfg),
       maxInstances: localVmMaxInstances(cfg),
       idleTimeoutMinutes: localVmIdleTimeoutMinutes(cfg),
-      preserveInstalledApps: localVmPreservesInstalledApps(cfg),
+      preserveInstalledApps: localVmPreservesInstalledApps(cfg), ...localVmResources(cfg),
     },
     features: {
       skillAuthoring: skillAuthoringEnabled(cfg),
